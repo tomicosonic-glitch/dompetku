@@ -1,0 +1,130 @@
+name: Buat APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [index.html, .github/workflows/apk.yml]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Bangun APK
+        env:
+          SANDI: ${{ secrets.SANDI_APK }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ ${#SANDI} -ge 12 ] || { echo "::error::Isi secret SANDI_APK, minimal 12 karakter"; exit 1; }
+          P=io/github/tomicosonic_glitch/dompetku
+          mkdir -p b/src/$P b/res/drawable b/res/values b/res/values-night b/assets b/cls
+          cp index.html b/assets/
+          cp icon.png b/res/drawable/
+
+          cat > b/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.tomicosonic_glitch.dompetku">
+            <application android:label="Dompetku" android:icon="@drawable/icon" android:theme="@style/T">
+              <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > b/res/values/s.xml <<'EOF'
+          <resources><style name="T" parent="android:Theme.Material.Light.NoActionBar"><item name="android:statusBarColor">#eef0fb</item><item name="android:windowLightStatusBar">true</item></style></resources>
+          EOF
+          cat > b/res/values-night/s.xml <<'EOF'
+          <resources><style name="T" parent="android:Theme.Material.NoActionBar"><item name="android:statusBarColor">#0d1024</item></style></resources>
+          EOF
+          cat > b/src/$P/MainActivity.java <<'EOF'
+          package io.github.tomicosonic_glitch.dompetku;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.*;
+          import android.widget.Toast;
+          import java.io.OutputStream;
+
+          public class MainActivity extends Activity {
+            private WebView web;
+            private String pending;
+            private ValueCallback<Uri[]> chooser;
+
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              web = new WebView(this);
+              web.getSettings().setJavaScriptEnabled(true);
+              web.getSettings().setDomStorageEnabled(true);
+              web.addJavascriptInterface(this, "Android");
+              web.setWebViewClient(new WebViewClient() {
+                @Override public void onPageFinished(WebView v, String url) {
+                  v.evaluateJavascript("give=(n,t)=>Android.save(n,t)", null);
+                }
+              });
+              web.setWebChromeClient(new WebChromeClient() {
+                @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                  chooser = cb;
+                  startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 2);
+                  return true;
+                }
+              });
+              setContentView(web);
+              web.loadUrl("file:///android_asset/index.html");
+            }
+
+            @JavascriptInterface public void save(String name, String text) {
+              runOnUiThread(() -> {
+                pending = text;
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_TITLE, name), 1);
+              });
+            }
+
+            @Override protected void onActivityResult(int req, int res, Intent data) {
+              Uri uri = res == RESULT_OK && data != null ? data.getData() : null;
+              if (req == 2 && chooser != null) {
+                chooser.onReceiveValue(uri == null ? null : new Uri[]{uri});
+                chooser = null;
+              } else if (req == 1 && uri != null) {
+                try (OutputStream o = getContentResolver().openOutputStream(uri)) {
+                  o.write(pending.getBytes("UTF-8"));
+                  Toast.makeText(this, "File tersimpan", Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                  Toast.makeText(this, "Gagal menyimpan", Toast.LENGTH_SHORT).show();
+                }
+              }
+            }
+
+            @Override public void onBackPressed() {
+              if (web.canGoBack()) web.goBack();
+              else super.onBackPressed();
+            }
+          }
+          EOF
+
+          # Kunci tanda tangan dibuat sekali, disimpan terenkripsi, agar APK baru bisa menimpa yang lama
+          if [ ! -f kunci-apk.enc ]; then
+            keytool -genkeypair -keystore b/k.p12 -storetype PKCS12 -storepass:env SANDI -alias d -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Dompetku
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -in b/k.p12 -out kunci-apk.enc -pass env:SANDI
+            git add kunci-apk.enc
+            git -c user.name=github-actions -c user.email=actions@github.com commit -m "Tambah kunci APK terenkripsi"
+            git push
+          else
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in kunci-apk.enc -out b/k.p12 -pass env:SANDI
+          fi
+
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          JAR=$(ls $ANDROID_HOME/platforms/*/android.jar | sort -V | tail -1)
+          cd b
+          $BT/aapt2 compile --dir res -o res.zip
+          $BT/aapt2 link -o a.apk -I $JAR --manifest AndroidManifest.xml -A assets --min-sdk-version 24 --target-sdk-version 34 --version-code $GITHUB_RUN_NUMBER --version-name 1.$GITHUB_RUN_NUMBER res.zip
+          javac -source 8 -target 8 -classpath $JAR -d cls src/$P/MainActivity.java
+          $BT/d8 --min-api 24 --lib $JAR --output . $(find cls -name '*.class')
+          zip -j a.apk classes.dex
+          $BT/zipalign -f 4 a.apk al.apk
+          $BT/apksigner sign --ks k.p12 --ks-pass env:SANDI --out Dompetku.apk al.apk
+          gh release create v$GITHUB_RUN_NUMBER Dompetku.apk --title "Dompetku 1.$GITHUB_RUN_NUMBER" --notes "APK Android"
