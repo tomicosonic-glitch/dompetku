@@ -67,16 +67,51 @@ form:has([name=type][value=in]:checked) .c_out,form:has([name=type][value=out]:c
 .fx{position:fixed;z-index:9;top:-30px;pointer-events:none;animation:fall 2s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body::before,body::after{content:"";position:fixed;z-index:-1;width:110vw;height:110vw;top:-40vw;left:-40vw;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#7a4bff55,transparent 65%);animation:drift 11s ease-in-out infinite alternate}
+body::after{top:55vh;left:20vw;background:radial-gradient(circle,#00c2a844,transparent 65%);animation-delay:-6s}
+@keyframes drift{to{transform:translate(30vw,12vh) scale(1.25)}}
+.card{background:color-mix(in srgb,var(--card) 82%,transparent);border:1px solid color-mix(in srgb,var(--ink) 8%,transparent);border-radius:24px}
+.card.row{padding:16px}
+.hero{height:auto;padding:22px;background:linear-gradient(135deg,#4b3bff,#8b2fe0,#c92a78,#4b3bff);background-size:300% 300%;animation:up .5s backwards,flow 10s ease infinite;box-shadow:0 18px 36px -14px #7a3bff}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 40%,#fff3 50%,transparent 60%);animation:shine 5s ease-in-out infinite}
+@keyframes flow{50%{background-position:100% 100%}}
+@keyframes shine{from{transform:translateX(-100%)}60%,to{transform:translateX(100%)}}
+.hero small{color:#fff}
+.hero .big{font-size:36px;margin:4px 0 14px}
+.stat{background:#0003;border-radius:18px;padding:10px 12px;font-size:12px}
+.stat b{display:block;font-size:16px}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px}
+.quick button{display:grid;justify-items:center;gap:6px;font-size:12px;border-radius:20px}
+.quick span{width:54px;height:54px;display:grid;place-items:center;font-size:23px;border-radius:19px;background:var(--card);box-shadow:0 6px 16px #0002}
+.scroll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory}
+.scroll>*{flex:0 0 46%;scroll-snap-align:start;text-align:left}
+.scroll>.ins{flex-basis:76%}
+button,.btn{position:relative;overflow:hidden}
+.rip{position:absolute;width:20px;height:20px;margin:-10px;border-radius:50%;background:currentColor;opacity:.3;pointer-events:none;animation:rip .6s ease-out forwards}
+@keyframes rip{to{transform:scale(14);opacity:0}}
+nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button{padding:7px 0;border-radius:18px}
+nav .on{background:color-mix(in srgb,var(--pri) 18%,transparent);animation:pop .45s}
+@keyframes pop{50%{transform:scale(1.15)}}
+nav .add{background:linear-gradient(135deg,#4b3bff,#c92a78);animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{from{box-shadow:0 0 0 0 #7a4bffaa}70%,to{box-shadow:0 0 0 14px #7a4bff00}}
+.q{display:flex;gap:6px;margin-top:8px}
+.q button{flex:1;padding:8px 0;border-radius:12px;background:var(--bg);font-size:13px}
+#lock{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;background:var(--bg);font-size:20px}
+#lock b{font-size:56px;animation:pop 1.8s infinite}
+#lock input{width:200px;text-align:center;letter-spacing:12px;background:var(--card)}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-12px)}75%{transform:translateX(12px)}}
 </style>
 </head>
 <body>
 <main id="v"></main>
 <nav>
-<button data-p="home"><b>🏠</b>Beranda</button>
-<button data-p="list"><b>📋</b>Riwayat</button>
+<button data-p="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Beranda</button>
+<button data-p="list"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Riwayat</button>
 <button class="add" data-act="add" aria-label="Tambah transaksi">+</button>
-<button data-p="chart"><b>📊</b>Grafik</button>
-<button data-p="plan"><b>🎯</b>Rencana</button>
+<button data-p="chart"><svg viewBox="0 0 24 24"><path d="M5 20v-9M12 20V4M19 20v-6"/></svg>Grafik</button>
+<button data-p="plan"><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 16a4 4 0 100-8 4 4 0 000 8z"/></svg>Rencana</button>
 </nav>
 <div id="sheet"><form></form></div>
 <div id="toast" role="status"></div>
@@ -96,7 +131,7 @@ let page='home',month=ym(new Date()),q='';
 const sum=(l,t)=>l.reduce((a,x)=>x.type==t?a+x.amt:a,0);
 const of=m=>D.tx.filter(x=>x.date.startsWith(m));
 const sorted=l=>[...l].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
-const rows=l=>l.map(x=>`<button class="tx" data-edit="${+x.id}"><span class="ico">${CAT[x.type]?.[x.cat]||'📦'}</span><span class="grow"><b>${esc(x.note||x.cat)}</b><br><small>${esc(x.date)}, ${esc(x.wal)}</small></span><b class="${x.type=='in'?'in':'out'}">${x.type=='in'?'+':'-'}${rp(x.amt)}</b></button>`).join('')||'<small>Belum ada transaksi. Ketuk + untuk mencatat.</small>';
+const rows=l=>l.map(x=>{const t=x.type=='tf';return `<button class="tx" data-edit="${+x.id}"><span class="ico">${t?'🔁':CAT[x.type]?.[x.cat]||'📦'}</span><span class="grow"><b>${esc(x.note||x.cat)}</b><br><small>${esc(x.date)}, ${esc(x.wal)}${t?' → '+esc(x.to):''}</small></span><b class="${t?'':x.type=='in'?'in':'out'}">${t?'':x.type=='in'?'+':'-'}${rp(x.amt)}</b></button>`}).join('')||'<small>Belum ada transaksi. Ketuk + untuk mencatat.</small>';
 const found=()=>rows(sorted(of(month).filter(x=>(x.note+' '+x.cat).toLowerCase().includes(q.toLowerCase()))));
 const bar=(a,b)=>`<div class="bar"><i style="width:${b?Math.min(100,a/b*100):0}%"></i></div>`;
 const pick=()=>`<input type="month" id="mo" value="${month}" aria-label="Pilih bulan">`;
@@ -145,7 +180,7 @@ const ACT={add:()=>txForm(),shut,
 eye(){D.hide=!D.hide;save();render()},
 budget:()=>show('<h2>Anggaran bulanan</h2>'+money('n','Jumlah (Rp)',D.budget),v=>D.budget=num(v.n)),
 goal:()=>show('<h2>Target baru</h2><input name="name" placeholder="Nama target, misal: Liburan" required>'+money('n','Target (Rp)'),v=>num(v.n)&&D.goals.push({name:v.name,target:num(v.n),have:0})),
-csv:()=>give('dompetku.csv','\ufeffTanggal,Jenis,Kategori,Dompet,Jumlah,Catatan\n'+sorted(D.tx).map(x=>[x.date,x.type=='in'?'Masuk':'Keluar',x.cat,x.wal,x.amt,'"'+x.note.replace(/"/g,'""')+'"'].join()).join('\n'),'text/csv'),
+csv:()=>give('dompetku.csv','\ufeffTanggal,Jenis,Kategori,Dompet,Jumlah,Catatan\n'+sorted(D.tx).map(x=>[x.date,{in:'Masuk',out:'Keluar',tf:'Transfer'}[x.type],x.cat,x.to?x.wal+' > '+x.to:x.wal,x.amt,'"'+x.note.replace(/"/g,'""')+'"'].join()).join('\n'),'text/csv'),
 bak:()=>give('dompetku-cadangan.json',JSON.stringify(D),'application/json')};
 document.onclick=e=>{if(e.target.id=='sheet')return shut();
 const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -162,6 +197,40 @@ document.onchange=async e=>{const t=e.target;
 if(t.id=='mo'&&t.value){month=t.value;render()}
 if(t.id=='file'&&t.files[0]){try{const n=JSON.parse(await t.files[0].text());if(!Array.isArray(n.tx)||!Array.isArray(n.goals))throw 0;
 if(confirm('Ganti semua data dengan cadangan ini?')){D={...D,...n};save();render();toast('Data dipulihkan')}}catch(x){toast('File cadangan tidak valid')}}};
+D.init??={};
+const bal=w=>D.tx.reduce((a,x)=>a+(x.wal==w?(x.type=='in'?x.amt:-x.amt):0)+(x.type=='tf'&&x.to==w?x.amt:0),D.init[w]||0);
+function insights(m,out){const d=new Date().getDate(),p=new Date();p.setDate(1);p.setMonth(p.getMonth()-1);
+const prev=sum(of(ym(p)).filter(x=>+x.date.slice(8)<=d),'out'),by={};m.forEach(x=>x.type=='out'&&(by[x.cat]=(by[x.cat]||0)+x.amt));
+const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
+return [top?`${CAT.out[top[0]]||'📦'} Paling boros: <b>${esc(top[0])}</b> (${Math.round(top[1]/out*100)}%)`:'✨ Belum ada pengeluaran bulan ini',
+prev?`${out>prev?'📈 Naik':'📉 Turun'} <b>${Math.abs(Math.round((out/prev-1)*100))}%</b> dari periode sama bulan lalu`:'🗓️ Belum ada pembanding bulan lalu',
+`💸 Rata-rata <b>${rp(Math.round(out/d))}</b> per hari`].map(t=>`<div class="card ins">${t}</div>`).join('')}
+P.home=()=>{const n=new Date(),h=n.getHours(),m=of(ym(n)),out=sum(m,'out'),left=D.budget-out,pct=D.budget?Math.min(100,Math.round(out/D.budget*100)):0;
+const days=new Date(n.getFullYear(),n.getMonth()+1,0).getDate()-n.getDate()+1,c='<circle r="15.9155" cx="21" cy="21" fill="none" stroke-width="5"';
+return `<div class="row"><div class="grow"><small>Selamat ${h<11?'pagi':h<15?'siang':h<18?'sore':'malam'} 👋</small><h1>Dompetku</h1></div><button class="ico" data-act="eye" aria-label="Sembunyikan saldo">${D.hide?'🙈':'👁️'}</button><button class="ico" data-p="more" aria-label="Pengaturan">⚙️</button></div>
+<div class="hero"><div><small>Saldo total</small><div class="big" data-n="${WAL.reduce((a,w)=>a+bal(w),0)}"></div><div class="two"><div class="stat">↓ Masuk bulan ini<b data-n="${sum(m,'in')}"></b></div><div class="stat">↑ Keluar bulan ini<b data-n="${out}"></b></div></div></div></div>
+<div class="quick">${[['add','✏️','Catat'],['tf','🔁','Transfer'],['budget','🧮','Anggaran'],['goal','🎯','Target']].map(([a,i,t])=>`<button data-act="${a}"><span>${i}</span>${t}</button>`).join('')}</div>
+<h2>Dompet</h2><small>Ketuk dompet untuk mengisi saldo awal</small><div class="scroll">${WAL.map((w,i)=>`<button class="card" data-act="w${i}">${['💵','🏦','📱'][i]} ${w}<br><b data-n="${bal(w)}"></b></button>`).join('')}</div>
+<div class="card row"><svg viewBox="0 0 42 42" width="72" height="72">${c} stroke="#8884"/>${c} stroke="${pct<90?'#00c2a8':'#ff5a6e'}" stroke-dasharray="${pct} ${100-pct}" stroke-dashoffset="25"/><text x="21" y="24" text-anchor="middle" font-size="8" fill="currentColor">${pct}%</text></svg><div class="grow"><b>${!D.budget?'Belum ada anggaran':left<0?'Lewat '+rp(-left):'Sisa '+rp(left)}</b><br><small>${D.budget?'Aman dipakai '+rp(Math.max(0,Math.floor(left/days)))+' per hari':'Ketuk Anggaran untuk mengatur'}</small></div></div>
+<h2>Wawasan</h2><div class="scroll">${insights(m,out)}</div>
+<h2>Transaksi terbaru</h2><div class="card">${D.tx.length?rows(sorted(D.tx).slice(0,5)):'<button class="btn" data-act="add">Catat transaksi pertama</button>'}</div>`};
+WAL.forEach((w,i)=>ACT['w'+i]=()=>show(`<h2>Saldo awal ${w}</h2>`+money('n','Jumlah (Rp)',D.init[w]),v=>D.init[w]=num(v.n)));
+function tfForm(o){const f=$('#sheet form'),sel=(n,v)=>`<select name="${n}">${WAL.map(w=>`<option ${v==w?'selected':''}>${w}</option>`).join('')}</select>`;
+f.dataset.extra=o?`<button type="button" class="btn" style="background:#d9304c" data-rm="${+o.id}">Hapus transfer</button>`:'';
+show(`<h2>Transfer antardompet</h2>${money('amt','Jumlah (Rp)',o?.amt)}<p>Dari</p>${sel('wal',o?.wal||'Bank')}<p>Ke</p>${sel('to',o?.to||'Tunai')}<input type="date" name="date" value="${esc(o?.date||today())}" required>`,v=>{
+if(v.wal==v.to)return toast('Pilih dompet yang berbeda');
+const t={id:o?.id||Date.now(),type:'tf',cat:'Transfer',note:'',amt:num(v.amt),wal:v.wal,to:v.to,date:v.date};
+if(t.amt){D.tx=D.tx.filter(x=>x.id!=t.id).concat(t);toast('🔁 Dana dipindahkan')}});f.dataset.extra=''}
+ACT.tf=()=>tfForm();
+const txOld=txForm;
+txForm=o=>{if(o?.type=='tf')return tfForm(o);txOld(o);$('#sheet [name=amt]').insertAdjacentHTML('afterend','<div class="q">'+[10,20,50,100].map(n=>`<button type="button" data-q="${n*1000}">+${n}rb</button>`).join('')+'</div>')};
+const moreOld=P.more;
+P.more=()=>moreOld().replace('<label class="btn">','<button class="btn" data-act="pin">Kunci PIN</button><label class="btn">');
+ACT.pin=()=>show('<h2>Kunci PIN</h2><input name="p" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4 angka, kosong = mati">',v=>{D.pin=v.p;toast(v.p?'🔒 PIN aktif':'PIN dimatikan')});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b){const i=$('#sheet [name=amt]');i.value=(num(i.value)+ +b.dataset.q).toLocaleString('id-ID')}});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.btn');if(!b)return;const r=b.getBoundingClientRect(),s=document.createElement('i');s.className='rip';s.style.cssText=`left:${e.clientX-r.left}px;top:${e.clientY-r.top}px`;b.append(s);setTimeout(()=>s.remove(),600)});
+if(D.pin){const L=document.createElement('div');L.id='lock';L.innerHTML='<b>🔒</b><p>Masukkan PIN</p><input type="password" inputmode="numeric" maxlength="4" aria-label="PIN">';document.body.append(L);
+L.lastChild.oninput=e=>{const v=e.target.value;if(v==D.pin)return L.remove();if(v.length==4){e.target.value='';L.classList.add('shake');setTimeout(()=>L.classList.remove('shake'),400)}}}
 render();
 try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 </script>
