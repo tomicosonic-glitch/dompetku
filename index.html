@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dompetku</title>
+<meta name="theme-color" content="#eef0fb" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0d1024" media="(prefers-color-scheme:dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dompetku">
 <link rel="apple-touch-icon" href="icon.png">
@@ -231,6 +233,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.btn');if(!b)return;const r=b.getBoundingClientRect(),s=document.createElement('i');s.className='rip';s.style.cssText=`left:${e.clientX-r.left}px;top:${e.clientY-r.top}px`;b.append(s);setTimeout(()=>s.remove(),600)});
 if(D.pin){const L=document.createElement('div');L.id='lock';L.innerHTML='<b>🔒</b><p>Masukkan PIN</p><input type="password" inputmode="numeric" maxlength="4" aria-label="PIN">';document.body.append(L);
 L.lastChild.oninput=e=>{const v=e.target.value;if(v==D.pin)return L.remove();if(v.length==4){e.target.value='';L.classList.add('shake');setTimeout(()=>L.classList.remove('shake'),400)}}}
+const isOpen=()=>$('#sheet').classList.contains('open');
+const arm=()=>{const d=(page!='home')+isOpen();for(let i=history.state||0;i<d;)history.pushState(++i,'')};
+document.addEventListener('click',()=>setTimeout(arm));
+addEventListener('popstate',()=>{if(isOpen())shut();else if(page!='home'){page='home';render()}});
+document.addEventListener('submit',()=>navigator.vibrate?.(30),true);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();if($('#ins'))return;const b=document.createElement('button');b.id='ins';b.className='btn';b.style.cssText='max-width:480px;margin:0 auto 14px';b.textContent='📲 Pasang aplikasi di HP ini';b.onclick=()=>{e.prompt();b.remove()};document.body.prepend(b)});
 render();
 try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 </script>
